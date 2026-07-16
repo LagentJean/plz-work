@@ -1,0 +1,40 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM } from '/tmp/macroflow-v15-test/node_modules/jsdom/lib/api.js';
+
+const html=fs.readFileSync('index.html','utf8');
+const phase4=fs.readFileSync('phase4-v31.js','utf8');
+const exp=fs.readFileSync('experience-v35-safe.js','utf8');
+const css=fs.readFileSync('experience-v35-safe.css','utf8');
+assert.match(html,/experience-v35-safe\.css\?v=350/);
+assert.match(html,/experience-v35-safe\.js\?v=350/);
+assert.doesNotMatch(phase4,/MutationObserver/);
+assert.doesNotMatch(exp,/MutationObserver/);
+assert.match(css,/flow-core-card/);
+const dom=new JSDOM(html,{url:'https://macroflow.test/',runScripts:'outside-only',pretendToBeVisual:true});
+const {window}=dom;
+window.scrollTo=()=>{};
+window.MacroFlowDelight={haptic(){}};
+window.eval(phase4);
+window.eval(exp);
+window.document.dispatchEvent(new window.Event('DOMContentLoaded',{bubbles:true}));
+await new Promise(r=>setTimeout(r,30));
+const d=window.document;
+assert.ok(d.querySelector('.flow-core-card'));
+assert.ok(d.getElementById('flowCoreProgress'));
+assert.ok(d.querySelector('.v35-macro-details'));
+assert.ok(d.querySelector('.tab[data-tab="home"] .mf-icon'));
+assert.ok(d.querySelector('.v35-time-badge'));
+window.dispatchEvent(new window.CustomEvent('macroflow:general-state-rendered',{detail:{goals:{calories:3000,protein:170,carbs:400,fat:80},meals:[]}}));
+await new Promise(r=>setTimeout(r,20));
+assert.equal(d.getElementById('flowCaloriesGoal')?.textContent,'sur 3 000 kcal');
+for(let i=0;i<30;i++){
+ window.dispatchEvent(new window.CustomEvent('macroflow:view-change',{detail:{view:i%2?'home':'scan'}}));
+ window.dispatchEvent(new window.CustomEvent('macroflow:home-rendered',{detail:{meals:[],score:0}}));
+}
+await new Promise(r=>setTimeout(r,50));
+assert.equal(d.querySelectorAll('.flow-core-card').length,1);
+assert.equal(d.querySelectorAll('.v35-macro-details').length,1);
+assert.equal(d.querySelectorAll('.v35-time-badge').length,1);
+dom.window.close();
+console.log('v35 safe OK · sans observateur · idempotent · événements répétés');
